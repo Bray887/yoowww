@@ -1,0 +1,1547 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuizBurst 閃電問答｜210題旗艦互動搶答系統</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #46178f;
+      --primary-light: #6d28d9;
+      --primary-dark: #2e1065;
+      --accent: #00c49a;
+      --gold: #f59e0b;
+      --opt-red: #e21b3c;
+      --opt-blue: #1368ce;
+      --opt-yellow: #d89e00;
+      --opt-green: #26890c;
+      --radius: 18px;
+      --shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; }
+
+    body {
+      background: linear-gradient(135deg, #ede9fe 0%, #f1f5f9 45%, #fce7f3 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 18px 14px 48px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    .app { max-width: 960px; margin: 0 auto; position: relative; z-index: 2; }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      padding: 10px 18px;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(8px);
+      border-radius: 14px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 900;
+      font-size: 1.15rem;
+      color: var(--primary);
+      cursor: pointer;
+    }
+
+    .brand-badge {
+      background: var(--primary);
+      color: #fff;
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 6px;
+      letter-spacing: 0.5px;
+    }
+
+    .topbar-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    .screen { display: none; animation: fadeIn 0.28s ease; }
+    .screen.active { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 26px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+
+    .hero-header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .hero-header h1 {
+      font-size: clamp(1.9rem, 4.5vw, 2.7rem);
+      color: var(--primary);
+      font-weight: 900;
+      margin-bottom: 8px;
+    }
+
+    .hero-header p { color: var(--muted); font-size: 1.02rem; }
+
+    .stats-strip {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    .strip-pill {
+      background: #f5f3ff;
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 0.88rem;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid #ddd6fe;
+    }
+
+    .home-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 0.85fr;
+      gap: 18px;
+    }
+    @media (max-width: 780px) { .home-grid { grid-template-columns: 1fr; } }
+
+    .section-title {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--primary);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    label.field-label {
+      display: block;
+      font-weight: 700;
+      font-size: 0.92rem;
+      margin-bottom: 6px;
+      color: #334155;
+    }
+
+    input[type="text"], input[type="number"], select, textarea {
+      width: 100%;
+      padding: 11px 14px;
+      border: 2px solid #e2e8f0;
+      border-radius: 12px;
+      font-size: 0.98rem;
+      color: var(--text);
+      background: #fff;
+      transition: border-color 0.2s;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
+
+    .form-row { margin-bottom: 14px; }
+
+    /* 雙層類別樹狀區 */
+    .cat-tree {
+      max-height: 290px;
+      overflow-y: auto;
+      border: 2px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: #f8fafc;
+    }
+
+    .cat-group { margin-bottom: 10px; }
+    .cat-group:last-child { margin-bottom: 0; }
+    .cat-group-title {
+      font-weight: 800;
+      font-size: 0.88rem;
+      color: var(--primary);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .sub-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    @media (max-width: 520px) { .sub-grid { grid-template-columns: 1fr; } }
+
+    .sub-check {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: #fff;
+      border: 1.5px solid #e2e8f0;
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .sub-check:hover { border-color: var(--primary-light); background: #f5f3ff; }
+    .sub-check input { width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; }
+    .sub-count { margin-left: auto; color: var(--muted); font-size: 0.78rem; }
+
+    .inline-actions {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 22px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.12s, filter 0.15s, background 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--primary); color: #fff; box-shadow: 0 4px 0 var(--primary-dark); }
+    .btn-primary:hover { background: var(--primary-light); }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn-secondary:hover { background: #cbd5e1; }
+    .btn-success { background: var(--opt-green); color: #fff; box-shadow: 0 4px 0 #1a5c08; }
+    .btn-danger { background: var(--opt-red); color: #fff; }
+    .btn-sm { padding: 7px 13px; font-size: 0.84rem; border-radius: 9px; box-shadow: none; }
+    .btn-block { width: 100%; }
+
+    /* 等待室 */
+    .lobby-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      align-items: center;
+    }
+    @media (max-width: 700px) { .lobby-grid { grid-template-columns: 1fr; } }
+
+    .room-code-box {
+      background: linear-gradient(135deg, var(--primary) 0%, #7c3aed 100%);
+      color: #fff;
+      border-radius: 16px;
+      padding: 24px;
+      text-align: center;
+    }
+    .room-code {
+      font-size: clamp(2.4rem, 6vw, 3.4rem);
+      font-weight: 900;
+      letter-spacing: 8px;
+      margin: 8px 0 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    #qr-container {
+      background: #fff;
+      padding: 12px;
+      border-radius: 12px;
+      display: inline-block;
+      margin-top: 8px;
+    }
+
+    .player-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 14px 0 20px;
+    }
+    .player-chip {
+      background: #f1f5f9;
+      border: 2px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+    .player-chip.me {
+      background: #ede9fe;
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    /* 答題畫面 */
+    .game-hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .hud-pill {
+      background: #fff;
+      padding: 8px 15px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.92rem;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.06);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .hud-combo { background: #fef3c7; color: #b45309; display: none; }
+    .hud-combo.show { display: flex; }
+
+    .timer-track {
+      height: 15px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+    .timer-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #22c55e, #eab308, #ef4444);
+      transition: width 0.1s linear;
+    }
+
+    .question-meta {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .cat-tag {
+      background: #ede9fe;
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 0.82rem;
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    .question-text {
+      text-align: center;
+      font-size: clamp(1.2rem, 3vw, 1.7rem);
+      font-weight: 800;
+      line-height: 1.5;
+      padding: 10px 6px;
+    }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+    @media (max-width: 600px) { .options-grid { grid-template-columns: 1fr; } }
+
+    .opt-btn {
+      border: none;
+      border-radius: 16px;
+      padding: 20px 18px;
+      color: #fff;
+      font-size: 1.06rem;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 80px;
+      box-shadow: 0 5px 0 rgba(0,0,0,0.22);
+      transition: transform 0.12s, opacity 0.2s, filter 0.2s;
+    }
+    .opt-btn:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-2px); }
+    .opt-0 { background: var(--opt-red); }
+    .opt-1 { background: var(--opt-blue); }
+    .opt-2 { background: var(--opt-yellow); }
+    .opt-3 { background: var(--opt-green); }
+    .opt-btn.dim { opacity: 0.32; filter: grayscale(40%); }
+    .opt-btn.correct { outline: 5px solid #16a34a; opacity: 1 !important; transform: scale(1.02); }
+    .opt-btn.wrong { outline: 5px solid #991b1b; opacity: 0.85 !important; }
+    .opt-shape { font-size: 1.25rem; flex-shrink: 0; opacity: 0.9; }
+
+    .feedback-panel {
+      display: none;
+      margin-top: 16px;
+      border-left: 6px solid var(--primary);
+    }
+    .feedback-panel.show { display: block; }
+    .feedback-panel.ok { border-left-color: var(--opt-green); background: #f0fdf4; }
+    .feedback-panel.no { border-left-color: var(--opt-red); background: #fef2f2; }
+
+    /* 結算排行榜 */
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin: 18px 0;
+    }
+    @media (max-width: 640px) { .result-grid { grid-template-columns: repeat(2, 1fr); } }
+    .kpi-card {
+      background: #f8fafc;
+      border: 2px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 16px 10px;
+      text-align: center;
+    }
+    .kpi-val { font-size: 1.75rem; font-weight: 900; color: var(--primary); }
+    .kpi-lbl { font-size: 0.85rem; color: var(--muted); font-weight: 600; margin-top: 4px; }
+
+    .lb-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 16px;
+      border-radius: 12px;
+      margin-bottom: 8px;
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      font-weight: 700;
+    }
+    .lb-row.me { background: #ede9fe; border-color: var(--primary); color: var(--primary); }
+    .lb-rank { font-size: 1.1rem; width: 38px; }
+
+    .review-item {
+      background: #fff5f5;
+      border: 1.5px solid #fecaca;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+
+    /* 題庫管理 */
+    .form-grid { display: grid; gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .q-table-wrap { max-height: 420px; overflow-y: auto; border: 1.5px solid #e2e8f0; border-radius: 12px; }
+    .q-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-bottom: 1px solid #e2e8f0;
+      background: #fff;
+    }
+    .q-item:last-child { border-bottom: none; }
+    .q-item small { color: var(--muted); display: block; margin-top: 3px; line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+  <div class="app">
+    <!-- 頂部導覽列 -->
+    <header class="topbar">
+      <div class="brand" onclick="switchScreen('home-screen')">
+        <span>QuizBurst</span>
+        <span class="brand-badge">閃電問答</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-secondary btn-sm" id="sound-toggle" onclick="toggleSound()">音效：開</button>
+        <button class="btn btn-secondary btn-sm" onclick="openManage()">題庫管理 (<span id="top-q-count">210</span>)</button>
+      </div>
+    </header>
+
+    <!-- 1. 首頁：開啟新競賽 / 加入競賽 -->
+    <section id="home-screen" class="screen active">
+      <div class="card hero-header">
+        <h1>QuizBurst 閃電問答</h1>
+        <p>三介面架構（首頁 → 等待室 → 專注答題）｜支援雙層分類輪抽、AI 競爭對手與自訂題庫</p>
+        <div class="stats-strip">
+          <span class="strip-pill">內建總題庫：<strong id="hero-total-q">210</strong> 題</span>
+          <span class="strip-pill">5 大主領域 ／ 10 個子類別</span>
+          <span class="strip-pill">支援 6 位數代號與 QR Code 等待室</span>
+        </div>
+      </div>
+
+      <div class="home-grid">
+        <!-- 左：開啟新競賽 -->
+        <div class="card">
+          <div class="section-title">開啟新競賽</div>
+          <div class="form-row">
+            <label class="field-label" for="host-nickname">暱稱 *</label>
+            <input type="text" id="host-nickname" value="挑戰者" placeholder="請輸入你的暱稱" />
+          </div>
+
+          <div class="form-row">
+            <label class="field-label">題目類別（可複選第二層小類別，系統將公平輪抽）</label>
+            <div class="inline-actions">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="setAllCats(true)">全選</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="setAllCats(false)">全不選</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="selectRandomCats(3)">隨機選 3 類</button>
+            </div>
+            <div class="cat-tree" id="cat-tree"></div>
+          </div>
+
+          <div class="grid-2 form-row">
+            <div>
+              <label class="field-label" for="q-count">題目數量</label>
+              <select id="q-count">
+                <option value="5">5 題（快速熱身）</option>
+                <option value="10" selected>10 題（標準競賽）</option>
+                <option value="20">20 題（進階挑戰）</option>
+                <option value="30">30 題（馬拉松模式）</option>
+                <option value="50">50 題（學霸試煉）</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="time-limit">每題作答秒數</label>
+              <select id="time-limit">
+                <option value="10">10 秒（極限快答）</option>
+                <option value="15" selected>15 秒（標準節奏）</option>
+                <option value="20">20 秒（從容思考）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label class="sub-check" style="background:#f5f3ff; border-color:#ddd6fe;">
+              <input type="checkbox" id="enable-bots" checked />
+              <span>加入 3 位 AI 模擬對手（即時競賽排行榜）</span>
+            </label>
+          </div>
+
+          <button class="btn btn-primary btn-block" onclick="createRoom()">建立競賽並進入等待室 →</button>
+        </div>
+
+        <!-- 右：加入競賽 -->
+        <div class="card">
+          <div class="section-title">加入競賽</div>
+          <p style="color:var(--muted); font-size:0.92rem; line-height:1.5; margin-bottom:16px;">
+            輸入朋友分享的 <strong>6 位數競賽代號</strong>（或本機建立的房間代號），即可同步進入同一場競賽挑戰！
+          </p>
+          <div class="form-row">
+            <label class="field-label" for="join-nickname">暱稱 *</label>
+            <input type="text" id="join-nickname" placeholder="請輸入你的暱稱" />
+          </div>
+          <div class="form-row">
+            <label class="field-label" for="join-code">6 位數競賽代號 *</label>
+            <input type="text" id="join-code" maxlength="6" placeholder="例如：482910" style="letter-spacing:3px; font-weight:800; text-align:center;" />
+          </div>
+          <button class="btn btn-success btn-block" onclick="joinRoom()">加入競賽</button>
+
+          <hr style="border:none; border-top:1.5px solid #e2e8f0; margin:22px 0;" />
+          <div style="font-size:0.86rem; color:var(--muted); line-height:1.6;">
+            <strong style="color:var(--text);">快速練習入口：</strong><br />
+            不想設定？可以直接點「建立競賽」，預設已全選所有 10 個子類別並隨機輪流抽題。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 等待室 -->
+    <section id="lobby-screen" class="screen">
+      <div class="card">
+        <div class="lobby-grid">
+          <div class="room-code-box">
+            <div style="font-size:0.9rem; opacity:0.9; font-weight:700;">競賽房間代號（可分享給同學）</div>
+            <div class="room-code" id="lobby-code">000000</div>
+            <div style="font-size:0.84rem; opacity:0.88;">掃描 QR Code 加入競賽</div>
+            <div id="qr-container">
+              <canvas id="qr-canvas" width="132" height="132"></canvas>
+            </div>
+          </div>
+
+          <div>
+            <div class="section-title">等待室參與者（<span id="lobby-player-count">1</span> 人）</div>
+            <p style="color:var(--muted); font-size:0.92rem;" id="lobby-summary"></p>
+            <div class="player-chips" id="lobby-players"></div>
+
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button class="btn btn-primary" onclick="startQuizFromLobby()">正式開始競賽</button>
+              <button class="btn btn-secondary" onclick="switchScreen('home-screen')">返回首頁重設</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 專注答題畫面 -->
+    <section id="game-screen" class="screen">
+      <div class="game-hud">
+        <div class="hud-pill">第 <span id="q-idx">1</span> / <span id="q-tot">10</span> 題</div>
+        <div class="hud-pill hud-combo" id="combo-pill">Combo ×<span id="combo-num">0</span></div>
+        <div class="hud-pill">分數：<span id="score-now">0</span></div>
+        <div class="hud-pill">剩餘：<span id="time-now">15</span>s</div>
+      </div>
+
+      <div class="timer-track"><div class="timer-fill" id="timer-fill"></div></div>
+
+      <div class="card">
+        <div class="question-meta">
+          <span class="cat-tag" id="q-cat-tag">分類</span>
+        </div>
+        <div class="question-text" id="q-text">題目載入中...</div>
+      </div>
+
+      <div class="options-grid" id="opt-grid"></div>
+
+      <div class="card feedback-panel" id="feedback-panel">
+        <div style="font-size:1.2rem; font-weight:900; margin-bottom:6px;" id="fb-title"></div>
+        <p style="color:#334155; line-height:1.55; margin-bottom:14px;" id="fb-explain"></p>
+        <div style="display:flex; justify-content:flex-end;">
+          <button class="btn btn-primary" id="next-btn" onclick="nextQuestion()">下一題 →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 結算與排行榜 -->
+    <section id="result-screen" class="screen">
+      <div class="card" style="text-align:center;">
+        <h2 style="font-size:2rem; color:var(--primary); font-weight:900; margin-bottom:6px;">競賽結算</h2>
+        <p style="color:var(--muted);" id="res-comment"></p>
+        <div class="result-grid">
+          <div class="kpi-card"><div class="kpi-val" id="res-score">0</div><div class="kpi-lbl">總分</div></div>
+          <div class="kpi-card"><div class="kpi-val" id="res-acc">0%</div><div class="kpi-lbl">答對率</div></div>
+          <div class="kpi-card"><div class="kpi-val" id="res-streak">0</div><div class="kpi-lbl">最高連勝</div></div>
+          <div class="kpi-card"><div class="kpi-val" id="res-rank">#1</div><div class="kpi-lbl">本場名次</div></div>
+        </div>
+        <div style="display:flex; justify-content:center; gap:12px; flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="startQuizFromLobby()">再戰一場</button>
+          <button class="btn btn-secondary" onclick="switchScreen('home-screen')">返回首頁</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">本場即時排行榜</div>
+        <div id="leaderboard"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">錯題回顧與詳解</div>
+        <div id="wrong-list"></div>
+      </div>
+    </section>
+
+    <!-- 5. 題庫管理（新增／編輯／刪除／匯出JSON） -->
+    <section id="manage-screen" class="screen">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div class="section-title" style="margin-bottom:0;">題庫管理（共 <span id="mgr-count">0</span> 題）</div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" onclick="exportQuestionsJSON()">匯出 JSON</button>
+            <button class="btn btn-secondary btn-sm" onclick="resetDefaults()">重置預設 210 題</button>
+            <button class="btn btn-primary btn-sm" onclick="switchScreen('home-screen')">← 返回首頁</button>
+          </div>
+        </div>
+
+        <form id="q-form" onsubmit="saveCustomQ(event)" class="form-grid" style="margin-bottom:18px;">
+          <input type="hidden" id="edit-id" />
+          <div class="grid-2">
+            <select id="f-main-cat" required>
+              <option value="經營管理">主類：經營管理</option>
+              <option value="財務會計">主類：財務會計</option>
+              <option value="行銷商情">主類：行銷商情</option>
+              <option value="AI與資訊">主類：AI與資訊</option>
+              <option value="人文常識">主類：人文常識</option>
+            </select>
+            <input type="text" id="f-sub-cat" placeholder="小類別（例如：管理學基礎）" required />
+          </div>
+          <input type="text" id="f-q" placeholder="輸入題目內容" required />
+          <div class="grid-2">
+            <input type="text" id="f-o0" placeholder="選項 A（紅）" required />
+            <input type="text" id="f-o1" placeholder="選項 B（藍）" required />
+            <input type="text" id="f-o2" placeholder="選項 C（黃）" required />
+            <input type="text" id="f-o3" placeholder="選項 D（綠）" required />
+          </div>
+          <div class="grid-2">
+            <select id="f-ans">
+              <option value="0">答案：選項 A</option>
+              <option value="1">答案：選項 B</option>
+              <option value="2">答案：選項 C</option>
+              <option value="3">答案：選項 D</option>
+            </select>
+            <input type="text" id="f-exp" placeholder="解析（選填）" />
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button type="submit" class="btn btn-success btn-sm" id="f-submit-btn">新增題目</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="f-cancel-btn" style="display:none;" onclick="cancelEdit()">取消</button>
+          </div>
+        </form>
+
+        <div class="form-row">
+          <input type="text" id="mgr-search" placeholder="搜尋題目或小類別關鍵字..." oninput="renderManageList()" />
+        </div>
+        <div class="q-table-wrap" id="mgr-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "p01_kahoot_promax_210_v1";
+    const SHAPES = ["▲", "◆", "●", "■"];
+    let soundOn = true;
+    let audioCtx = null;
+
+    // 內建 210 題完整題庫（5大類 × 2小類 × 21題 = 210題）
+    const RAW_BANK = {
+      "經營管理": {
+        "管理學基礎": [
+          ["管理四大功能 POLC 不包含下列哪一項？","規劃（Planning）","組織（Organizing）","利潤（Profiting）","控制（Controlling）",2,"管理四大功能為規劃、組織、領導與控制。"],
+          ["SWOT 分析中，代表「外部機會」的是？","S","W","O","T",2,"O 為 Opportunities（機會），屬外部環境正面因素。"],
+          ["提出「需要層次理論」的學者是？","麥克雷格","馬斯洛","泰勒","費堯",1,"馬斯洛提出生理、安全、社交、尊重、自我實現五層次。"],
+          ["KPI 的中文名稱是？","關鍵績效指標","核心產品指數","顧客價格資訊","知識管理架構",0,"Key Performance Indicator 即關鍵績效指標。"],
+          ["OKR 的「O」代表什麼？","利潤","目標（Objective）","預算","產出",1,"OKR 為 Objectives and Key Results（目標與關鍵結果）。"],
+          ["PDCA 循環中的「C」代表？","改變","檢查（Check）","創造","合作",1,"PDCA 為 Plan-Do-Check-Act。"],
+          ["「科學管理之父」指的是哪位學者？","泰勒（Taylor）","韋伯","梅堯","彼得杜拉克",0,"泰勒強調時間與動作研究，提升作業效率。"],
+          ["企業願景（Vision）主要回答哪個問題？","今天要賣幾個便當","我們未來想成為什麼樣的企業","哪個部門預算最高","員工何時下班",1,"願景描繪企業長期的理想未來樣貌。"],
+          ["組織扁平化的主要優點是？","決策層級變多","溝通速度加快","主管人數暴增","完全不需要規則",1,"減少中間層級能提升資訊傳遞與決策效率。"],
+          ["甘特圖（Gantt Chart）最適合用來管理？","財務報表","專案時程與進度","員工薪資","存貨成本",1,"甘特圖以橫條清楚呈現任務起訖與重疊時間。"],
+          ["企業社會責任的英文簡稱是？","ERP","CRM","CSR","SOP",2,"CSR 為 Corporate Social Responsibility。"],
+          ["ESG 中的「G」代表？","全球化","公司治理（Governance）","綠色能源","成長率",1,"ESG 為環境、社會與公司治理。"],
+          ["「藍海策略」的核心概念是？","打價格戰","開創無競爭的新市場空間","併購所有對手","降低所有品質",1,"透過價值創新擺脫紅海的惡性競爭。"],
+          ["SOP 的中文意思是？","標準作業程序","策略營運計畫","銷售訂單平台","系統最佳化協定",0,"Standard Operating Procedure 可確保品質一致。"],
+          ["領導者對部屬「充分授權、少干預」屬於？","專制式領導","放任式領導","交易式領導","魅力式領導",1,"放任式適合高度專業且自律的團隊。"],
+          ["波特五力分析中，下列何者不是五力之一？","潛在進入者威脅","供應商議價能力","政府匯率政策","替代品威脅",2,"五力為現有競爭者、潛在進入者、替代品、買方與供應商。"],
+          ["「二八法則」（帕累托法則）常見於？","80% 營收常來自 20% 客戶","員工每天工作 2 小時","產品只能賣 20 天","預算只能花 20%",0,"強調專注於最關鍵的少數因子。"],
+          ["平衡計分卡（BSC）不含下列哪個構面？","財務構面","顧客構面","氣候變遷構面","內部流程構面",2,"BSC 為財務、顧客、內部流程、學習與成長四大構面。"],
+          ["供應鏈中的「長鞭效應」是指？","價格越賣越低","需求預測波動往上游逐級放大","物流變更快","庫存永遠為零",1,"小幅終端需求變動會導致上游訂單劇烈起伏。"],
+          ["JIT（及時生產系統）最早由哪家公司推廣？","蘋果","豐田（Toyota）","微軟","亞馬遜",1,"豐田式生產強調在需要時才生產需要的數量以降低庫存。"],
+          ["管理者「把對的事做好」對應哪個概念？","效率（Efficiency）","效能（Effectiveness）","產能","利潤率",0,"效率重「把事做對」，效能重「做對的事」。"]
+        ],
+        "創業與營運": [
+          ["精實創業（Lean Startup）強調先做出？","完美最終產品","最小可行性產品（MVP）","全球分公司","千萬廣告",1,"MVP 用最低成本快速驗證市場假設。"],
+          ["商業模式圖（BMC）共有幾個核心區塊？","5 個","7 個","9 個","12 個",2,"Business Model Canvas 由 9 大區塊構成。"],
+          ["天使投資人通常在企業哪個階段介入？","上市後","早期種子階段","清算階段","成熟穩定期",1,"天使投資人提供新創早期資金與人脈。"],
+          ["「燒錢率（Burn Rate）」是指新創的？","廣告點擊數","每月現金淨流出速度","員工離職率","伺服器溫度",1,"用以估算公司還能存活幾個月（Runway）。"],
+          ["「轉換軸心（Pivot）」在創業中代表？","結束營業","依據市場回饋調整商業模式","更換公司名稱","增資上市",1,"當原本假設不成立時進行策略轉向。"],
+          ["B2C 商業模式是指？","企業對企業","企業對消費者","消費者對消費者","政府對企業",1,"Business to Consumer 即直接服務終端消費者。"],
+          ["O2O 模式指的是？","線上線下整合","只能用手機付款","海外對海外","開源對開源",0,"Online to Offline 串聯線上行銷與實體消費。"],
+          ["加盟總部提供品牌與技術、加盟主開店屬於？","直營模式","特許加盟模式","代工模式","合資模式",1,"加盟能快速擴張市場版圖並分攤資金壓力。"],
+          ["「護城河（Moat）」用來形容企業的？","廠房保安","難以被模仿的長期競爭優勢","排水系統","財務負債",1,"例如品牌、網絡效應、規模經濟或轉換成本。"],
+          ["「網絡效應」是指產品價值會隨什麼增加？","價格變貴","使用人數增加","廣告變少","員工減少",1,"如社群軟體或拍賣平台，用戶越多越好用。"],
+          ["服務業品質的 SERVQUAL 模型不含？","有形性","可靠性","保證性","娛樂性",3,"五構面為有形性、可靠性、反應性、保證性與同理心。"],
+          ["庫存周轉率越高通常代表？","貨賣不出去","存貨變現速度越快","毛利率一定最高","負債越多",1,"存貨停留在倉庫的時間越短、資金效率越好。"],
+          ["ERP 系統主要是用來整合？","企業內部資源與流程","社群貼文","影片剪輯","遊戲連線",0,"Enterprise Resource Planning 涵蓋採購、生產、財務等。"],
+          ["「長尾理論」認為利基商品的總市場可以？","直接忽略","媲美甚至超過熱銷商品","只適合實體店","完全不需行銷",1,"數位平台降低了上架成本，讓冷門商品匯聚成大市場。"],
+          ["下列何者屬於「固定成本」？","外帶紙袋","店面每月租金","原料咖啡豆","外送平台抽成",1,"租金不隨當月銷售杯數多寡而改變。"],
+          ["「安全庫存」設置的目的在於？","增加倉庫租金","防範需求突增或交期延誤","提高售價","減少顧客",1,"避免缺貨造成銷售損失與商譽受損。"],
+          ["訂閱制（Subscription）最大財務優勢是？","一次賺完","創造可預測的經常性營收","不用客服","零開發成本",1,"穩定的 MRR/ARR 有助於營運規劃與估值。"],
+          ["「痛點（Pain Point）」是指？","消費者尚未被滿足的困擾","老闆頭痛","產品包裝瑕疵","員工加班",0,"好的產品通常從解決明確痛點開始。"],
+          ["營運槓桿越高代表企業的？","固定成本佔比高","變動成本佔比高","沒有負債","風險最低",0,"銷售小幅變動會放大營業利益的波動。"],
+          ["「群眾募資（Crowdfunding）」的好處不含？","籌措初期資金","提前驗證市場需求","絕對保證獲利","累積首批鐵粉",2,"募資仍存在開發延誤與市場風險，並不保證獲利。"],
+          ["「規模經濟」的意思是產量越大？","單位平均成本越低","售價一定要越貴","品質越差","人員越多",0,"因固定成本被更多產品分攤且採購更具議價力。"]
+        ]
+      },
+      "財務會計": {
+        "CVP與成本分析": [
+          ["損益兩平點（BEP）是指？","總收入等於總成本","毛利為 50%","負債為零","現金最多",0,"在 BEP 上企業不賺也不賠，營業利益為 0。"],
+          ["售價 100 元、單位變動成本 60 元，單位邊際貢獻為？","20 元","40 元","60 元","160 元",1,"單位邊際貢獻＝售價－單位變動成本＝40 元。"],
+          ["延續上題，邊際貢獻率（CM Ratio）是多少？","40%","60%","25%","50%",0,"40 ÷ 100 ＝ 40%。"],
+          ["固定成本 80,000 元、單位邊際貢獻 40 元，損益兩平銷量為？","1,000 單位","2,000 單位","4,000 單位","8,000 單位",1,"80,000 ÷ 40 ＝ 2,000 單位。"],
+          ["「安全邊際」代表？","實際銷售超過損益兩平點的部分","保險金額","銀行存款","稅率",0,"安全邊際越大，企業面臨虧損的風險越低。"],
+          ["若要計算「稅後目標利潤」，須先換算成稅前利潤，公式為？","稅後利潤 × (1－稅率)","稅後利潤 ÷ (1－稅率)","稅後利潤 × 稅率","稅後利潤 ＋ 稅率",1,"稅前 × (1－稅率) ＝ 稅後，因此反推要除以 (1－稅率)。"],
+          ["銷售組合中，若高邊際貢獻產品佔比提高，損益兩平點會？","下降","上升","不變","變為負數",0,"整體加權平均邊際貢獻率提升，較少總銷量即可兩平。"],
+          ["下列何者為「階梯成本（半固定成本）」？","水電基本費","每增加 30 位學生就需多聘 1 位老師","原料麵粉","運費按件計",1,"在特定產量區間內固定，超過後會跳升一階。"],
+          ["「沉沒成本（Sunk Cost）」在決策時應該？","全部計入","忽略不計","雙倍扣除","當作收入",1,"已經發生且無法回收的成本不應影響未來決策。"],
+          ["「機會成本」是指？","實際付出的現金","放棄的最佳替代方案價值","折舊費用","利息費用",1,"做出選擇時所犧牲的最高價值選項。"],
+          ["目標成本法（Target Costing）的公式是？","成本＋利潤＝售價","目標售價－目標利潤＝目標成本","售價÷成本＝利潤","固定成本－變動成本",1,"以市場可接受價格反推必須達到的成本上限。"],
+          ["「成本加成訂價法」主要是以什麼為基礎？","競爭對手價格","產品成本加上一定利潤率","政府定價","拍賣競標",1,"簡單易算，但較容易忽略顧客願付價值。"],
+          ["當單位變動成本上升，其他條件不變時，損益兩平點會？","上升","下降","不變","無法判斷",0,"單位邊際貢獻變小，需要賣出更多單位才能覆蓋固定成本。"],
+          ["若邊際貢獻總額小於固定成本，企業當期將處於？","獲利","虧損","損益兩平","現金暴增",1,"邊際貢獻不足以彌補固定成本，淨利為負。"],
+          ["「相關範圍（Relevant Range）」假設在該區間內？","售價為零","固定成本總額維持不變","變動成本為零","利潤無限",1,"CVP 分析的前提是在特定產銷區間內線性關係成立。"],
+          ["「差別成本」是指？","兩個決策方案之間的成本差異","歷史成本","稅金","總資產",0,"做短期特殊訂單或自製/外購決策時須聚焦於差異項目。"],
+          ["接受「特殊低價訂單」的前提是閒置產能充足，且售價須大於？","單位總成本","單位變動成本（增額成本）","固定成本","零元",1,"只要高於增額變動成本就能貢獻額外邊際利潤。"],
+          ["毛利與邊際貢獻的主要差異在於？","邊際貢獻按習性區分變動／固定，毛利按功能區分銷貨／管銷","完全一樣","毛利沒有扣原料","邊際貢獻不含售價",0,"毛利是財會損益表概念，邊際貢獻是管理會計概念。"],
+          ["下列哪一項最適合用 CVP 分析？","預測需要賣多少杯飲料才能回本","計算商標權年限","決定員工制服顏色","寫社群貼文",0,"CVP 專用於成本、銷量與利潤的連動規劃。"],
+          ["「作業基礎成本制（ABC）」主要是改善什麼的分配？","直接原料","間接製造費用","直接人工","現金股利",1,"透過多元成本動因精準分攤間接費用。"],
+          ["若企業將部分固定薪資改為銷售抽成（變動成本），損益兩平點通常會？","上升","下降","必為零","加倍",1,"固定成本降低，即使銷量較少也較容易不虧損。"]
+        ],
+        "財報與理財": [
+          ["會計恆等式為？","資產＝負債＋權益","資產＝收入－費用","負債＝資產＋權益","權益＝收入＋資產",0,"資產負債表的核心基礎平衡公式。"],
+          ["想看企業「某一段期間」賺多少錢，應該看哪張表？","資產負債表","綜合損益表","股東權益變動表","附註揭露",1,"損益表屬流量報表，記錄特定期間的營收與成本。"],
+          ["想看企業「某個特定時點」有多少資產與負債，應看？","損益表","資產負債表","現金流量表","預算表",1,"資產負債表屬存量報表，如同財務快照。"],
+          ["「黑字倒閉」是指帳面有獲利，但哪一項出問題？","沒有現金週轉","員工太少","沒有品牌","稅率太低",0,"應收帳款收不回或存貨積壓導致現金流斷裂。"],
+          ["流動比率（Current Ratio）的計算公式是？","流動資產 ÷ 流動負債","總資產 ÷ 總負債","淨利 ÷ 營收","現金 ÷ 股本",0,"衡量企業短期償債能力，一般以大於 100%~200% 為佳。"],
+          ["毛利率的計算公式是？","(營收－銷貨成本) ÷ 營收","淨利 ÷ 總資產","營收 ÷ 負債","股價 ÷ EPS",0,"反映產品本身的獲利空間與定價能力。"],
+          ["EPS 的中文是？","每股盈餘","市佔率","股東權益","資產報酬率",0,"Earnings Per Share＝稅後淨利 ÷ 流通在外股數。"],
+          ["本益比（P/E Ratio）＝？","股價 ÷ EPS","EPS ÷ 股價","股利 ÷ 股價","營收 ÷ 股數",0,"衡量投資人願意為每 1 元盈餘支付多少價格。"],
+          ["ROE 代表什麼？","股東權益報酬率","資產負債率","現金比率","通貨膨脹率",0,"Return on Equity＝稅後淨利 ÷ 平均股東權益。"],
+          ["「複利」被稱作世界第八大奇蹟，關鍵在於？","本金不變","利息再滾入本金產生利息","免繳稅","保證無風險",1,"時間越長，指數成長效果越顯著。"],
+          ["「72 法則」是用來快速估算？","資產翻倍所需的時間（72÷年報酬率）","所得稅","房貸利率","退休金總額",0,"例如年報酬率 6%，約 72÷6＝12 年本金翻倍。"],
+          ["分散投資（不要把所有雞蛋放同一籃子）主要降低？","系統性風險","非系統性風險（個別風險）","通膨風險","匯率全部消失",1,"無法消除整體市場波動，但可大幅降低單一公司爆雷風險。"],
+          ["通貨膨脹發生時，現金的購買力會？","上升","下降","不變","翻倍",1,"物價普遍上漲，同樣的錢能買到的東西變少。"],
+          ["ETF 的中文名稱是？","指數股票型基金","電子轉帳費用","企業稅率表","高風險期貨",0,"Exchange Traded Fund，像股票一樣交易但持有一籃子標的。"],
+          ["定期定額投資最大的優點是？","一定買在最低點","平均買進成本、降低擇時壓力","不用花錢","保證明天賺錢",1,"透過紀律投入平滑市場高低點波動。"],
+          ["財務槓桿（借錢投資）會同時放大？","只有獲利","獲利與虧損","只有手續費","免稅額",1,"槓桿是雙面刃，市場反向波動時虧損也會加倍。"],
+          ["「應收帳款」在資產負債表屬於？","流動資產","流動負債","股東權益","營業費用",0,"代表客戶尚未支付、未來可收回的貨款。"],
+          ["折舊費用反映的是什麼？","現金立刻流出","固定資產隨使用年限的成本分攤","公司虧損","員工加薪",1,"折舊屬非現金費用，不會當期流出實際現金。"],
+          ["自由現金流（FCF）通常指？","營業現金流－資本支出","總收入","銀行貸款總額","應付帳款",0,"扣除維持營運所需投資後，可自由支配的現金。"],
+          ["信用卡若只繳「最低應繳金額」，剩餘未繳會產生？","回饋金","循環利息","免手續費","紅利加倍",1,"循環利率通常極高，應盡量全額繳清。"],
+          ["緊急預備金一般建議準備至少幾個月的生活費？","0.5 個月","3～6 個月","30 個月","不需要",1,"可應對突發失業、醫療或緊急支出而不被迫變賣投資。"]
+        ]
+      },
+      "行銷商情": {
+        "行銷策略與4P": [
+          ["行銷 4P 不包含下列哪一項？","Product（產品）","Price（價格）","Profit（利潤）","Place（通路）",2,"4P 為產品、價格、通路與促銷。"],
+          ["STP 行銷策略的「T」是指？","測試（Testing）","目標市場（Targeting）","時間（Timing）","信任（Trust）",1,"STP 為區隔（Segmentation）、目標（Targeting）、定位（Positioning）。"],
+          ["4C 行銷理論中，對應 4P 的 Price（價格）是？","顧客成本（Cost）","顧客需求","便利性","溝通",0,"4C 從顧客視角出發：需求、成本、便利、溝通。"],
+          ["「滲透訂價法」適用於？","一開始就定天價","初期定低價快速搶攻市佔率","完全免費","拍賣會",1,"適合對價格敏感且具有規模經濟的市場。"],
+          ["「吸脂訂價法」通常用在？","新科技產品剛上市、搶賺早期嘗鮮客","清倉拍賣","公車票價","農產品",0,"如新世代旗艦手機上市初期的高價策略。"],
+          ["品牌忠誠度高的消費者通常對價格變動較？","極度敏感","較不敏感","完全拒絕購買","只看折價券",1,"品牌價值降低價格彈性，讓企業具備定價權。"],
+          ["KOL 在數位行銷中指的是？","關鍵意見領袖","關鍵績效指標","核心客戶名單","線上付款",0,"Key Opinion Leader 即具備影響力的網紅或專家。"],
+          ["SEO 的中文名稱是？","搜尋引擎最佳化","社群經營策略","系統安全檢測","智慧電子商務",0,"Search Engine Optimization 旨在提升自然搜尋排名。"],
+          ["GEO（生成式引擎最佳化）主要是為了讓誰優先引用內容？","AI 搜尋與生成式模型","電視台","紙本報紙","郵差",0,"隨著 AI 摘要興起，結構化、可信的網頁內容更易被 AI 引用。"],
+          ["轉換率（Conversion Rate）＝？","成交數 ÷ 訪客總數","營收 ÷ 成本","讚數 ÷ 貼文數","退貨數 ÷ 訂單數",0,"衡量流量變成實際購買或註冊的效率。"],
+          ["漏斗行銷（Funnel）最上層通常代表？","回購忠誠","品牌認知（Awareness）","結帳付款","退換貨",1,"先讓大量潛在顧客知道品牌，再層層轉化為買家。"],
+          ["「錨定效應」常用於促銷時標示？","原價 2,000 元、特價 990 元","沒有價格","黑色字體","客服電話",0,"先給出高價參考點，讓特價看起來特別划算。"],
+          ["「誘餌效應」最常在哪種場合看到？","咖啡店推出中、大、特大杯，讓中大杯只差 5 元","只有單一尺寸","免費試吃","集點卡",0,"藉由第三個不划算選項引導顧客選高單價方案。"],
+          ["UGC 是指？","使用者生成內容","統一商品條碼","無限網路","通用圖形",0,"User-Generated Content，如顧客真實開箱與心得。"],
+          ["NPS（淨推薦值）主要用來衡量？","員工薪資","顧客推薦品牌的意願","網站速度","毛利率",1,"詢問顧客「你有多大意願推薦給親友？（0–10分）」。"],
+          ["「飢餓行銷」利用的是消費者哪種心理？","稀缺性與錯失恐懼（FOMO）","厭惡感","懶惰","同情心",0,"限量發售可激發搶購慾望與話題熱度。"],
+          ["CRM 系統的核心目的是？","管理顧客關係與資料","設計 Logo","計算折舊","修電腦",0,"Customer Relationship Management 有助於精準行銷與留存。"],
+          ["產品生命週期（PLC）包含哪四個階段？","導入、成長、成熟、衰退","設計、製造、包裝、丟棄","春夏秋冬","上市、下市、重啟、結束",0,"不同階段需搭配不同的行銷與定價策略。"],
+          ["私域流量通常指的是？","自己可反覆觸及的粉絲（如 LINE 官方帳號、會員名單）","付費關鍵字廣告","電視廣告","路邊傳單",0,"相較於公域平台演算法，私域更能低成本經營回購。"],
+          ["「交叉銷售（Cross-selling）」的經典例子是？","點漢堡時問「要不要加購薯條飲料？」","把漢堡變大","退回漢堡","降價賣漢堡",0,"推薦互補商品以提高客單價（AOV）。"],
+          ["A/B 測試的核心做法是？","只改一個變數比較兩版成效","同時改十個變數","憑感覺決定","直接停掉廣告",0,"透過對照組與實驗組找出轉換率更高的設計或文案。"]
+        ],
+        "數據與統計": [
+          ["資料集中趨勢指標不含下列哪一項？","平均值（Mean）","中位數（Median）","標準差（Std Dev）","眾數（Mode）",2,"標準差屬於「離散程度」指標，用來衡量分散度。"],
+          ["當資料中有極端大值（如億萬富翁）時，較能代表一般水準的是？","算術平均數","中位數","總和","全距",1,"中位數不受極端值拉高影響，最常見於薪資統計。"],
+          ["標準差越大代表資料分布越？","集中","分散","平均值越大","全部相同",1,"數值離平均值越遠，變異程度越高。"],
+          ["相關係數 r 的數值範圍介於？","0 到 100","-1 到 +1","0 到 1","-10 到 10",1,"r 越接近 ±1 代表線性相關越強，0 代表無線性相關。"],
+          ["「相關不等於因果」常見的謬誤是？","冰淇淋銷量與溺水人數正相關，因此吃冰淇淋導致溺水","多喝水有益健康","讀書增加知識","運動消耗熱量",0,"兩者同時上升是因為第三變數「夏天高溫」。"],
+          ["呈現「兩組類別變數佔比」或趨勢變化，最適合用來表示「時間序列趨勢」的圖表是？","圓餅圖","折線圖（Line Chart）","散佈圖","雷達圖",1,"折線圖最能清楚表現隨時間變化的起伏趨勢。"],
+          ["想觀察「兩個連續數值變數是否有相關」，最適合用？","散佈圖（Scatter Plot）","圓餅圖","樹狀圖","文字雲",0,"例如身高與體重、廣告費與營收的分布關係。"],
+          ["「P 值（p-value）小於 0.05」在統計檢定通常代表？","結果完全沒意義","在 5% 顯著水準下具統計顯著性","樣本一定是錯的","機率為 100%",1,"表示在虛無假設為真下觀察到此結果的機率小於 5%。"],
+          ["常態分配（鐘形曲線）中，平均值±1 個標準差約涵蓋？","50%","68%","95%","99.7%",1,"經驗法則為 68-95-99.7%。"],
+          ["「倖存者偏差」是指我們只看到？","失敗者的資料","成功或存活下來的樣本，忽略了消失的樣本","所有母體","隨機抽樣",1,"例如只分析成功創業家而忽略同樣做法卻倒閉的人。"],
+          ["在 SPSS 或問卷調查中，檢驗量表內部一致性（信度）最常用？","Cronbach's α（Alpha）","BMI","GPA","ROI",0,"一般 α > 0.7 表示量表信度可接受。"],
+          ["李克特五點量表（非常不同意～非常同意）屬於？","順序尺度（可視為近似等距）","名目尺度","比例尺度","二元變數",0,"常用於態度與滿意度問卷調查。"],
+          ["想比較「男、女兩組平均消費金額有無差異」，最常用？","獨立樣本 t 檢定","圓餅圖","集群分析","相關係數",0,"t 檢定適合兩組平均數比較；三組以上則用 ANOVA。"],
+          ["「ANOVA（變異數分析）」適合用於比較？","兩組樣本","三個（含）以上組別的平均數差異","文字字數","日期",1,"避免重複執行多次 t 檢定導致型一錯誤膨脹。"],
+          ["大數據的 4V 特性不包含？","Volume（巨量）","Velocity（高速）","Variety（多樣）","Vacation（度假）",3,"常見 4V 為巨量、高速、多樣與真實性（Veracity）。"],
+          ["「儀表板（Dashboard）」的核心價值在於？","字越密越好","即時視覺化關鍵指標以輔助決策","取代所有員工","增加印刷成本",1,"讓管理者一眼掌握營運健康狀況與異常警訊。"],
+          ["抽樣時若「只在校門口問自己朋友」，會產生？","隨機抽樣","便利抽樣偏差","普查","雙盲實驗",1,"樣本不具母體代表性，結論難以推論全體。"],
+          ["「離群值（Outlier）」是指？","跟大多數資料距離非常遠的異常點","平均值","中位數","重複值",0,"需判斷是輸入錯誤還是真實的特殊現象。"],
+          ["「迴歸分析（Regression）」主要用來？","建立變數間的數學關係以進行解釋與預測","畫卡通","翻譯語言","壓縮檔案",0,"例如以廣告支出預測未來銷售額。"],
+          ["「數據清洗（Data Cleaning）」在分析前用來？","處理遺漏值、重複值與格式錯誤","把數字塗成白色","刪除全部資料","購買電腦",0,"俗話說 Garbage in, garbage out，資料品質決定分析價值。"],
+          ["「百分位數 PR90」代表你贏過了多少人？","10%","50%","90%","99%",2,"PR90 表示成績高於或等於 90% 的參與者。"]
+        ]
+      },
+      "AI與資訊": {
+        "生成式AI與Prompt": [
+          ["LLM 的中文全稱是？","大型語言模型","本機端邏輯模組","輕量學習記憶","高速連線模式",0,"Large Language Model 如 Gemini、GPT、Claude。"],
+          ["AI 產生的「幻覺（Hallucination）」是指？","電腦螢幕閃爍","自信地編造不存在或錯誤的事實","網路斷線","圖片解析度太低",1,"使用 AI 查詢專業或法規資訊時務必進行事實查核。"],
+          ["Prompt Engineering 中文常稱為？","硬體工程","提示詞工程","網路工程","系統安裝",1,"透過精準設計指令與脈絡，讓 AI 輸出更高品質結果。"],
+          ["「Few-shot Prompting」的意思是？","在提示詞中先給幾個範例","完全不給任何說明","只寫一個字","拍一張照片",0,"提供範例能讓 AI 更快理解你想要的格式與語氣。"],
+          ["「Chain of Thought（CoT）」技巧會要求 AI？","直接猜答案","一步一步思考並列出推理過程","用英文回答","縮短成三個字",1,"能顯著提升數學與複雜邏輯問題的準確率。"],
+          ["RAG（檢索增強生成）的核心優點是？","讓 AI 先查閱外部可靠知識庫再回答，減少幻覺","讓字體變大","降低螢幕亮度","刪除歷史紀錄",0,"非常適合企業內部文件與客服知識庫應用。"],
+          ["AI 模型中的「Token」類似於？","文字處理的最小切分單位","電腦電源","顯示卡風扇","滑鼠DPI",0,"可能是整個詞、字根或單一中文字元，也與計費有關。"],
+          ["調整 LLM 的「Temperature（溫度）」參數越低，輸出越？","隨機有創意","穩定、確定性高","字數越長","速度越慢",1,"低溫適合寫程式與翻譯，高溫適合腦力激盪與寫作。"],
+          ["「多模態 AI（Multimodal AI）」是指能同時處理？","只有文字","文字、圖片、音訊、影片等多種形式","只有 Excel","只能畫圓",1,"跨模態理解讓應用場景更貼近人類溝通。"],
+          ["「API」在軟體開發中最像什麼？","讓兩個系統互相溝通的介面／服務生","螢幕保護貼","實體鍵盤","資料夾",0,"Application Programming Interface 串接各類 AI 與資料服務。"],
+          ["使用生成式 AI 處理公司機密資料時應注意？","全部貼上公開平台","避免輸入個資與機密，或使用具隱私保護的企業版","不用管資安","截圖公開",1,"資安與合規是企業導入 AI 的首要前提。"],
+          ["「Context Window（上下文視窗）」代表？","電腦螢幕大小","AI 單次能記住與處理的資訊量上限","瀏覽器分頁數","下載速度",1,"視窗越大，越能一次分析整本書籍或大型程式碼庫。"],
+          ["「Deepfake（深偽技術）」最可能帶來哪種風險？","電池壞掉","偽造人臉與聲音進行詐騙或假訊息","鍵盤卡鍵","字體模糊",1,"需建立多方查證意識與辨識防範機制。"],
+          ["AI Agent（AI 代理）與一般聊天機器人最大差異是？","能自主規劃步驟並呼叫工具完成任務","字體比較漂亮","只能回答選擇題","必須離線",0,"例如自動查資料、寫程式、寄信與排程。"],
+          ["把長篇文章貼給 AI，請它輸出「3 點條列摘要＋1 張表格」，這是控制？","角色設定","輸出格式（Output Format）","硬體規格","網路頻寬",1,"明確指定格式能讓 AI 結果直接拿來簡報或報告。"],
+          ["「Zero-shot」提示是指？","沒有提供範例，直接下指令讓 AI 執行","給十個範例","重新訓練模型","關機重開",0,"現代強大的 LLM 對簡單任務在 Zero-shot 下也有不錯表現。"],
+          ["在 AI 協作專案中，保留「Prompt 紀錄與版本控管」的好處是？","讓檔案變很大","可重現成果並清楚展現思考與迭代過程","讓程式跑不動","沒有好處",1,"這也是評量 AI 協作能力的重要佐證。"],
+          ["「開源（Open-source）」AI 模型的特色是？","原始權重與架構公開，可自行本地部署或微調","絕對禁止研究","每月收百萬","只能用手機看",0,"提升透明度與客製化彈性。"],
+          ["對 AI 下達「你現在是一位有 10 年經驗的行銷總監」屬於？","角色扮演（Role/Persona）技巧","錯誤語法","圖片壓縮","加密",0,"有助於引導 AI 採用對應領域的專業詞彙與視角。"],
+          ["「人機協作（Human-in-the-loop）」強調？","AI 完全取代人類","由人類負責判斷、審核與最終決策","不使用 AI","關閉網路",1,"結合 AI 的效率與人類的價值判斷、同理心。"],
+          ["「幻燈片、報告大綱、網頁原型」這類工作交給 AI 時最佳心態是？","完全照抄不看","讓 AI 生成初稿，人類再查核、微調與注入創意","絕不使用","只給 AI 改錯字",1,"把時間省下來做更有價值的策略與創意工作。"]
+        ],
+        "網頁與數位工具": [
+          ["HTML 在網頁開發中的角色是？","負責網頁的結構與內容","負責伺服器冷卻","負責資料庫加密","負責美術修圖",0,"HyperText Markup Language 定義標題、段落、按鈕等骨架。"],
+          ["CSS 主要負責網頁的？","外觀樣式、排版與顏色","後端資料庫","Wi-Fi 連線","音效驅動",0,"讓網頁變得美觀並適應不同螢幕尺寸。"],
+          ["JavaScript（JS）主要負責網頁的？","靜態列印","互動邏輯、動畫與動態資料更新","路由器設定","硬碟分割",1,"如倒數計時器、表單驗證、遊戲分數計算。"],
+          ["RWD（響應式網頁設計）的目的在於？","讓同一網頁在手機、平板、桌機都能良好瀏覽","只支援桌機","強制關閉圖片","只用黑白顯示",0,"透過 CSS Flexbox/Grid 與 Media Query 達成。"],
+          ["瀏覽器的 `localStorage` 特性是？","資料存在使用者瀏覽器本地端，重新整理不會消失","所有人共用同一份雲端資料","關掉分頁就立刻清空","只能存影片",0,"非常適合純前端小型應用儲存自訂題庫或設定。"],
+          ["GitHub Pages 最適合用來免費託管？","純靜態網頁（HTML/CSS/JS）","超大型線上遊戲伺服器","銀行核心主機","電影串流站",0,"只要 push 上 GitHub 就能快速獲得公開網址。"],
+          ["JSON 格式最常用來做什麼？","輕量級的結構化資料交換","錄音檔格式","圖片濾鏡","壓縮影片",0,"鍵值對（Key-Value）結構清晰且跨語言通用。"],
+          ["「URL」是俗稱的？","網址","螢幕解析度","CPU 溫度","電池容量",0,"Uniform Resource Locator 標示網路資源的位置。"],
+          ["「HTTPS」比「HTTP」多了什麼？","S 代表 Secure（加密傳輸安全性）","速度一定慢十倍","只有晚上能開","免連網路",0,"透過 TLS/SSL 加密保護傳輸中的帳密與資料。"],
+          ["QR Code 的全稱是？","Quick Response Code（快速響應矩陣條碼）","Quality Radio","Quick Run","Question Record",0,"具備高容錯率與快速掃描特性，能儲存網址或文字。"],
+          ["在 Git 版本控制中，`commit` 代表？","將目前的修改存成一個歷史快照點","刪除整個專案","關閉電腦","下載瀏覽器",0,"加上清楚的 commit 訊息方便未來追蹤與回溯。"],
+          ["「API 串接前端」常用的瀏覽器內建函數是？","fetch()","print()","sleep()","exit()",0,"可透過非同步方式向伺服器取得 JSON 資料。"],
+          ["SVG 與一般 PNG/JPG 圖片相比，最大優勢是？","向量圖形，無限放大都不會失真模糊","檔案一定超大","無法用 CSS 控制","只能是正方形",0,"非常適合圖示（Icon）、Logo 與幾何圖表。"],
+          ["「快取（Cache）」的作用是？","暫存常用資料以加快下次載入速度","消耗硬碟空間","降低網速","讓網頁當機",0,"有時更新網頁沒看到變化，強制重新整理即可清除舊快取。"],
+          ["「雙因素驗證（2FA）」主要能強化？","帳號登入的安全性","螢幕亮度","打字速度","喇叭音量",0,"即使密碼外洩，攻擊者仍沒有你的手機驗證碼或金鑰。"],
+          ["「無痕模式（Incognito）」真正的功能是？","關閉視窗後不留本地瀏覽紀錄與 Cookie","完全隱身不被學校或網路業者知道","自動加密所有檔案","免費防毒",0,"仍需注意網路服務端依舊看得到 IP 位址。"],
+          ["「Open Data（政府資料開放）」的價值在於？","讓民眾與開發者免費取用進行加值應用","只能官員自己看","須付費百萬","全是假資料",0,"例如公車動態、氣象、人口與觀光開放資料。"],
+          ["網頁設計中的「UX」指的是？","使用者體驗（User Experience）","字體大小","後端資料庫","圖片解析度",0,"重視整體使用流程是否順暢、好懂、讓人滿意。"],
+          ["「UI」指的是？","使用者介面（User Interface）","網址協定","網路速度","資料壓縮",0,"關注按鈕、配色、圖示與視覺互動元件。"],
+          ["前端頁面與資料庫（如 Supabase）串接的最大好處是？","資料可跨裝置同步、多人共用且免自建複雜伺服器","完全不用網路","程式碼不用測試","永遠不會滿",0,"能快速做出排行榜、即時聊天室或多人競賽。"],
+          ["「Ctrl + F（Mac 為 Cmd + F）」在瀏覽器中用來？","快速搜尋頁面內的關鍵字","關閉視窗","重新開機","放大字體",0,"讀長文章或查資料最實用的快捷鍵之一。"]
+        ]
+      },
+      "人文常識": {
+        "花蓮在地與生活": [
+          ["花蓮縣的行政區中，人口最多的是？","花蓮市","玉里鎮","吉安鄉","新城鄉",0,"花蓮市為縣治與人口最多行政區，吉安鄉位居第二。"],
+          ["著名的「七星潭」地形其實是什麼？","珊瑚礁湖","美麗的弧形礫石海灣","淡水湖泊","火山口",1,"並非湖泊，而是緊鄰太平洋的礫石海灣。"],
+          ["花蓮「太魯閣國家公園」最聞名的自然地景是？","火山噴發","大理石峽谷與峭壁","沙漠綠洲","冰河地形",1,"由立霧溪長年下切大理石岩層所形成。"],
+          ["位於花蓮壽豐鄉、以環潭步道聞名的是？","日月潭","鯉魚潭","澄清湖","西湖",1,"鯉魚潭是花蓮縣最大的內陸湖泊，適合散步與騎單車。"],
+          ["花蓮知名伴手禮「麻糬」與哪種在地農特產並列常見選項？","剝皮辣椒／薯條餅／奶油酥條","太陽餅","鳳梨酥發源地","肉圓",0,"奶油酥條、剝皮辣椒、花蓮薯與手工麻糬都是代表名產。"],
+          ["花蓮縣吉安鄉早期在日治時期曾是著名的？","移民村（吉野村）","漁港總部","煤礦區","科學園區",0,"保留了不少日式移民村與慶修院等文化痕跡。"],
+          ["吉安鄉著名的三級古蹟「慶修院」屬於哪種宗教建築？","天主教堂","日式真言宗佛寺","清真寺","基督教禮拜堂",1,"是台灣保存最完整的日式寺院之一。"],
+          ["花蓮夏季著名的原住民族盛大慶典是？","聯合豐年節","放天燈","鹽水蜂炮","炸寒單",0,"每年暑期凝聚多個族群共舞與展演文化。"],
+          ["台鐵從花蓮往台北方向的北迴線，會經過著名的？","清水斷崖","墾丁大街","阿里山","高雄港",0,"山海交會的壯麗景觀，列為台灣八景之一。"],
+          ["台灣東部主要的縱谷地形被稱為？","嘉南平原","花東縱谷","蘭陽平原","埔里盆地",1,"夾在中央山脈與海岸山脈之間的狹長平原谷地。"],
+          ["花蓮市區與吉安一帶知名的在地早餐或點心文化常出現？","公正包子與小籠包","台南牛肉湯","新竹貢丸","彰化肉圓",0,"公正包子與周邊小吃深受在地人與遊客喜愛。"],
+          ["騎機車或走路在花蓮海濱吹風，熱門的河口與橋梁散步地標是？","曙光橋／北濱公園","淡江大橋","西螺大橋","鵬灣跨海大橋",0,"串聯兩潭自行車道，看日出與海景都非常適合。"],
+          ["「瑞穗牧場」位於花東縱谷的哪個鄉鎮？","瑞穗鄉","光復鄉","鳳林鎮","豐濱鄉",0,"以鮮奶與溫泉聞名。"],
+          ["「光復糖廠」最受遊客歡迎的經典點心是？","冰棒與冰淇淋","蚵仔麵線","胡椒餅","蛋餅",0,"保留了日式木屋建築群與懷舊冰品文化。"],
+          ["台灣最高峰是？","玉山","雪山","阿里山","合歡山",0,"標高 3,952 公尺，同時也是東北亞最高峰。"],
+          ["慈濟大學的校訓是？","慈悲喜捨","誠正信實","敦品勵學","禮義廉恥",0,"融合人文關懷與專業教育的辦學核心。"],
+          ["花蓮海岸線面對的大洋是？","太平洋","印度洋","大西洋","北極海",0,"也是台灣最早迎接第一道曙光的地區之一。"],
+          ["「鳳林鎮」是台灣第一個獲得國際認證的？","國際慢城（Cittaslow）","科技園區","不夜城","滑雪勝地",0,"以慢活文化、客家移民村與環境友善著稱。"],
+          ["在花蓮從事戶外運動（健走、重訓）時，夏天最重要的補水觀念是？","口渴才喝水","分段補充水分與適度電解質","一次灌 2000cc 冰水","只喝含糖飲料",1,"預防脫水與熱傷害，讓身體維持良好代謝與表現。"],
+          ["健康減脂的科學核心原則是？","完全不吃澱粉","維持溫和熱量赤字＋足夠蛋白質＋規律肌力訓練","每天只吃水果","只做狂跑",1,"足夠蛋白質與阻力訓練能保護肌肉量、避免復胖。"],
+          ["下列哪種食物是 CP 值極高的優質植物／動物蛋白質來源？","含糖珍珠奶茶","雞胸肉、豆腐、無糖豆漿與雞蛋","洋芋片","白吐司抹果醬",1,"原型高蛋白食物飽足感強且熱量較好控管。"]
+        ],
+        "生活智慧與通識": [
+          ["台灣急救報案電話（消防／救護車）是？","110","119","113","165",1,"119 為火警與救護，110 為警察報案，165 為反詐騙專線。"],
+          ["遇到疑似詐騙電話或簡訊，應撥打哪支專線查證？","165","117","104","123",0,"165 全民防騙專線提供 24 小時諮詢與通報。"],
+          ["台灣高鐵目前通車最北端與最南端車站分別是？","南港—左營","基隆—高雄","台北—屏東","桃園—台南",0,"貫穿台灣西部走廊的主要高速鐵路。"],
+          ["日常生活中「綠色標籤／環保標章」通常代表？","低污染、可回收、省資源","比較貴","只有植物做的","進口商品",0,"協助消費者辨識對環境較友善的產品。"],
+          ["台灣發電或日常用電一度電（1 kWh）是指？","1000 瓦電器連續使用 1 小時","100 瓦用 1 小時","1 瓦用 1 分鐘","1000 瓦用 1 秒",0,"了解度數概念有助於計算冷氣與家電電費。"],
+          ["下列哪一種睡眠習慣最能提升睡眠品質？","平日晚睡假日爆睡","固定起床與就寢時間、睡前減少藍光滑手機","睡前喝濃咖啡","房間越熱越好",1,"穩定的生理時鐘比偶爾補眠更有效。"],
+          ["成年人建議每週累積至少多少分鐘的中等強度有氧運動？","15 分鐘","150 分鐘","600 分鐘","0 分鐘",1,"世界衛生組織建議每週至少 150 分鐘並搭配肌力訓練。"],
+          ["「番茄鐘工作法」最經典的時間分配是？","專注 25 分鐘、休息 5 分鐘","專注 3 小時不休息","工作 5 分鐘滑手機 25 分鐘","看心情",0,"分段專注有助於克服拖延與維持大腦效能。"],
+          ["「正念（Mindfulness）」練習的核心是？","把腦袋完全放空不準有任何念頭","有意識且不帶評斷地覺察當下（如呼吸或進食）","一直回想昨天的事","只睡覺",1,"可減緩壓力、提升專注力與情緒穩定度。"],
+          ["遇到燙傷的急救五字口訣是？","沖脫泡蓋送","拉推壓抬叫","快狠準穩強","停看聽想走",0,"先以流動冷水沖洗降溫，再視嚴重度處理或就醫。"],
+          ["騎乘普通重型機車在台灣道路上必須？","配戴合格安全帽並遵守兩段式左轉標誌","不用考駕照","可以滑手機","逆向行駛",0,"防衛性駕駛與安全配備是保護自己的關鍵。"],
+          ["「斷捨離」整理術強調？","把所有東西都丟光","只留下真正需要、有用且讓你感到喜悅的物品","買更多收納箱","永遠不買東西",1,"釋放空間與心理壓力。"],
+          ["閱讀時採用「費曼學習法」，最好的檢驗方式是？","不斷劃螢光筆","試著用最白話的方式教懂一個外行人","抄寫十遍","背封面",1,"如果能簡單說清楚，代表真的理解核心概念。"],
+          ["在職場或團隊合作中，「向上管理」指的是？","偷看老闆密碼","主動溝通進度、提出解決方案而不只丟問題","拍馬屁","拒絕合作",1,"建立信任並讓主管能掌握關鍵風險與需求。"],
+          ["台灣目前主要的統一發票兌獎週期是每幾個月開獎一次？","每 1 個月","每 2 個月","每 6 個月","每 1 年",1,"單月 25 日開出前兩個月期別的中獎號碼。"],
+          ["地球大氣層中含量最多的氣體是？","氧氣","氮氣（約 78%）","二氧化碳","氫氣",1,"氮氣約 78%、氧氣約 21%。"],
+          ["下列哪一項屬於「再生能源」？","太陽能與風力","燃煤","石油","天然氣",0,"可自然補充且碳排放遠低於化石燃料。"],
+          ["「溫室效應」加劇導致最直接的全球現象是？","全球均溫上升與極端氣候頻繁","地球停止自轉","重力消失","海洋消失",0,"減少碳排放與能源浪費是全球共同課題。"],
+          ["國際奧運夏季奧運會每幾年舉辦一次？","2 年","4 年","5 年","10 年",1,"與冬季奧運交錯，每 4 年舉辦一屆。"],
+          ["「情緒勒索」常見的三大特徵（FOG）是指？","恐懼、義務、罪惡感","開心、生氣、難過","金錢、時間、空間","自信、勇氣、熱情",0,"辨識情緒界線有助於維持健康的人際關係。"],
+          ["「長期主義」在學習與理財上提醒我們？","只看今天有沒有賺錢","重視複利效果與持續累積的習慣","凡事追求一夜暴富","放棄規劃",1,"每天進步 1%，一年後的複利成長非常驚人。"]
+        ]
+      }
+    };
+
+    function buildDefaultQuestions() {
+      const list = [];
+      let counter = 1;
+      for (const [mainCat, subs] of Object.entries(RAW_BANK)) {
+        for (const [subCat, items] of Object.entries(subs)) {
+          items.forEach(arr => {
+            list.push({
+              id: `q-${counter++}`,
+              mainCat,
+              subCat,
+              question: arr[0],
+              options: [arr[1], arr[2], arr[3], arr[4]],
+              answer: arr[5],
+              explain: arr[6]
+            });
+          });
+        }
+      }
+      return list;
+    }
+
+    let allQuestions = [];
+    let selectedSubs = new Set();
+    let activeRoom = { code: "000000", host: "挑戰者", players: [], targetCount: 10, timeLimit: 15, useBots: true };
+    let gameQuestions = [];
+    let curIdx = 0;
+    let score = 0;
+    let correctCount = 0;
+    let streak = 0;
+    let maxStreak = 0;
+    let wrongList = [];
+    let timerId = null;
+    let timeLeft = 15;
+    let answered = false;
+
+    function loadDB() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        try { allQuestions = JSON.parse(raw); } catch { allQuestions = buildDefaultQuestions(); }
+      } else {
+        allQuestions = buildDefaultQuestions();
+        saveDB();
+      }
+      selectedSubs = new Set(allQuestions.map(q => q.subCat));
+      updateCountsUI();
+      renderCatTree();
+    }
+
+    function saveDB() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(allQuestions));
+      updateCountsUI();
+    }
+
+    function updateCountsUI() {
+      document.getElementById("top-q-count").textContent = allQuestions.length;
+      document.getElementById("hero-total-q").textContent = allQuestions.length;
+      const mgrCount = document.getElementById("mgr-count");
+      if (mgrCount) mgrCount.textContent = allQuestions.length;
+    }
+
+    function switchScreen(id) {
+      clearInterval(timerId);
+      document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    // 雙層類別樹狀渲染
+    function renderCatTree() {
+      const container = document.getElementById("cat-tree");
+      const grouped = {};
+      allQuestions.forEach(q => {
+        if (!grouped[q.mainCat]) grouped[q.mainCat] = {};
+        grouped[q.mainCat][q.subCat] = (grouped[q.mainCat][q.subCat] || 0) + 1;
+      });
+
+      container.innerHTML = "";
+      for (const [mainCat, subs] of Object.entries(grouped)) {
+        const div = document.createElement("div");
+        div.className = "cat-group";
+        let subHtml = "";
+        for (const [subCat, cnt] of Object.entries(subs)) {
+          const checked = selectedSubs.has(subCat) ? "checked" : "";
+          subHtml += `
+            <label class="sub-check">
+              <input type="checkbox" ${checked} onchange="toggleSubCat('${escapeAttr(subCat)}', this.checked)" />
+              <span>${escapeHtml(subCat)}</span>
+              <span class="sub-count">${cnt}題</span>
+            </label>
+          `;
+        }
+        div.innerHTML = `
+          <div class="cat-group-title"><span>${escapeHtml(mainCat)}</span></div>
+          <div class="sub-grid">${subHtml}</div>
+        `;
+        container.appendChild(div);
+      }
+    }
+
+    function toggleSubCat(sub, isChecked) {
+      if (isChecked) selectedSubs.add(sub);
+      else selectedSubs.delete(sub);
+    }
+
+    function setAllCats(flag) {
+      if (flag) selectedSubs = new Set(allQuestions.map(q => q.subCat));
+      else selectedSubs.clear();
+      renderCatTree();
+    }
+
+    function selectRandomCats(n) {
+      const subs = [...new Set(allQuestions.map(q => q.subCat))].sort(() => Math.random() - 0.5);
+      selectedSubs = new Set(subs.slice(0, Math.min(n, subs.length)));
+      renderCatTree();
+    }
+
+    // 公平輪抽演算法（Round-Robin）
+    function pickRoundRobinQuestions(subsArr, targetCount) {
+      const buckets = {};
+      subsArr.forEach(sub => {
+        buckets[sub] = allQuestions
+          .filter(q => q.subCat === sub)
+          .sort(() => Math.random() - 0.5);
+      });
+
+      const result = [];
+      let round = 0;
+      while (result.length < targetCount) {
+        let addedAny = false;
+        for (const sub of subsArr) {
+          if (buckets[sub] && buckets[sub][round]) {
+            result.push(buckets[sub][round]);
+            addedAny = true;
+            if (result.length >= targetCount) break;
+          }
+        }
+        if (!addedAny) break;
+        round++;
+      }
+      return result;
+    }
+
+    // 產生 6 位數代號與簡易視覺 QR Code（Canvas）
+    function generateRoomCode() {
+      return String(Math.floor(100000 + Math.random() * 900000));
+    }
+
+    function drawFakeQR(text) {
+      const canvas = document.getElementById("qr-canvas");
+      const ctx = canvas.getContext("2d");
+      const size = 21;
+      const cell = Math.floor(canvas.width / size);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      let seed = 0;
+      for (let i = 0; i < text.length; i++) seed = (seed * 31 + text.charCodeAt(i)) % 100000;
+      const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+      ctx.fillStyle = "#1e293b";
+      const drawFinder = (r0, c0) => {
+        for (let r = 0; r < 7; r++) {
+          for (let c = 0; c < 7; c++) {
+            const border = r === 0 || r === 6 || c === 0 || c === 6;
+            const inner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+            if (border || inner) ctx.fillRect((c0 + c) * cell, (r0 + r) * cell, cell, cell);
+          }
+        }
+      };
+      drawFinder(0, 0);
+      drawFinder(0, size - 7);
+      drawFinder(size - 7, 0);
+
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const inFinder = (r < 8 && c < 8) || (r < 8 && c >= size - 8) || (r >= size - 8 && c < 8);
+          if (!inFinder && rand() > 0.48) {
+            ctx.fillRect(c * cell, r * cell, cell, cell);
+          }
+        }
+      }
+    }
+
+    function createRoom() {
+      const host = document.getElementById("host-nickname").value.trim();
+      if (!host) return alert("請輸入暱稱！");
+      const subsArr = [...selectedSubs];
+      if (subsArr.length === 0) return alert("請至少勾選 1 個小類別！");
+
+      const targetCount = parseInt(document.getElementById("q-count").value, 10);
+      const timeLimit = parseInt(document.getElementById("time-limit").value, 10);
+      const useBots = document.getElementById("enable-bots").checked;
+      const code = generateRoomCode();
+
+      const players = [{ name: host, isMe: true, score: 0 }];
+      if (useBots) {
+        ["慈大小飛俠", "經管學霸君", "花蓮健走王"].forEach(n => players.push({ name: n, isMe: false, score: 0 }));
+      }
+
+      activeRoom = { code, host, players, targetCount, timeLimit, useBots, subsArr };
+      enterLobby();
+    }
+
+    function joinRoom() {
+      const nick = document.getElementById("join-nickname").value.trim();
+      const code = document.getElementById("join-code").value.trim();
+      if (!nick) return alert("請輸入暱稱！");
+      if (!/^\d{6}$/.test(code)) return alert("請輸入正確的 6 位數競賽代號！");
+
+      const subsArr = [...new Set(allQuestions.map(q => q.subCat))];
+      activeRoom = {
+        code,
+        host: nick,
+        players: [
+          { name: nick, isMe: true, score: 0 },
+          { name: "房主", isMe: false, score: 0 },
+          { name: "同學A", isMe: false, score: 0 }
+        ],
+        targetCount: 10,
+        timeLimit: 15,
+        useBots: true,
+        subsArr
+      };
+      enterLobby();
+    }
+
+    function enterLobby() {
+      document.getElementById("lobby-code").textContent = activeRoom.code;
+      drawFakeQR(`P01QA:${activeRoom.code}`);
+      document.getElementById("lobby-summary").textContent =
+        `共選取 ${activeRoom.subsArr.length} 個子類別｜目標 ${activeRoom.targetCount} 題｜每題 ${activeRoom.timeLimit} 秒`;
+      document.getElementById("lobby-player-count").textContent = activeRoom.players.length;
+      document.getElementById("lobby-players").innerHTML = activeRoom.players
+        .map(p => `<div class="player-chip ${p.isMe ? "me" : ""}">${escapeHtml(p.name)}${p.isMe ? "（你）" : ""}</div>`)
+        .join("");
+      switchScreen("lobby-screen");
+    }
+
+    function startQuizFromLobby() {
+      gameQuestions = pickRoundRobinQuestions(activeRoom.subsArr, activeRoom.targetCount);
+      if (gameQuestions.length === 0) return alert("所選類別無題目！");
+      curIdx = 0;
+      score = 0;
+      correctCount = 0;
+      streak = 0;
+      maxStreak = 0;
+      wrongList = [];
+      activeRoom.players.forEach(p => p.score = 0);
+      switchScreen("game-screen");
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      answered = false;
+      const q = gameQuestions[curIdx];
+      document.getElementById("q-idx").textContent = curIdx + 1;
+      document.getElementById("q-tot").textContent = gameQuestions.length;
+      document.getElementById("score-now").textContent = score;
+      document.getElementById("q-cat-tag").textContent = `${q.mainCat} ／ ${q.subCat}`;
+      document.getElementById("q-text").textContent = q.question;
+
+      const comboPill = document.getElementById("combo-pill");
+      if (streak >= 2) {
+        comboPill.classList.add("show");
+        document.getElementById("combo-num").textContent = streak;
+      } else {
+        comboPill.classList.remove("show");
+      }
+
+      const grid = document.getElementById("opt-grid");
+      grid.innerHTML = "";
+      q.options.forEach((txt, idx) => {
+        const b = document.createElement("button");
+        b.className = `opt-btn opt-${idx}`;
+        b.innerHTML = `<span class="opt-shape">${SHAPES[idx]}</span><span>${escapeHtml(txt)}</span>`;
+        b.onclick = () => pickAnswer(idx);
+        grid.appendChild(b);
+      });
+
+      document.getElementById("feedback-panel").className = "card feedback-panel";
+      startTimer();
+    }
+
+    function startTimer() {
+      clearInterval(timerId);
+      const limit = activeRoom.timeLimit;
+      timeLeft = limit;
+      updateTimerBar();
+      let lastWhole = Math.ceil(timeLeft);
+
+      timerId = setInterval(() => {
+        timeLeft = Math.max(0, +(timeLeft - 0.1).toFixed(1));
+        updateTimerBar();
+        const curWhole = Math.ceil(timeLeft);
+        if (curWhole !== lastWhole && curWhole <= 3 && curWhole > 0) playBeep(520, 0.08);
+        lastWhole = curWhole;
+
+        if (timeLeft <= 0) {
+          clearInterval(timerId);
+          if (!answered) pickAnswer(-1);
+        }
+      }, 100);
+    }
+
+    function updateTimerBar() {
+      document.getElementById("time-now").textContent = Math.ceil(timeLeft);
+      document.getElementById("timer-fill").style.width = `${(timeLeft / activeRoom.timeLimit) * 100}%`;
+    }
+
+    function pickAnswer(selIdx) {
+      if (answered) return;
+      answered = true;
+      clearInterval(timerId);
+
+      const q = gameQuestions[curIdx];
+      const btns = document.querySelectorAll(".opt-btn");
+      btns.forEach((b, i) => {
+        b.disabled = true;
+        if (i === q.answer) b.classList.add("correct");
+        else if (i === selIdx) b.classList.add("wrong");
+        else b.classList.add("dim");
+      });
+
+      // 模擬 AI 對手本題得分
+      activeRoom.players.forEach(p => {
+        if (!p.isMe) {
+          const hit = Math.random() < 0.72;
+          if (hit) p.score += 500 + Math.floor(Math.random() * 380);
+        }
+      });
+
+      const panel = document.getElementById("feedback-panel");
+      const title = document.getElementById("fb-title");
+      const exp = document.getElementById("fb-explain");
+
+      if (selIdx === q.answer) {
+        correctCount++;
+        streak++;
+        if (streak > maxStreak) maxStreak = streak;
+        const speedBonus = Math.round(timeLeft * 30);
+        const comboBonus = streak >= 2 ? (streak - 1) * 100 : 0;
+        const pts = 500 + speedBonus + comboBonus;
+        score += pts;
+        playCorrectSound();
+        if (streak >= 2) fireConfetti();
+        panel.className = "card feedback-panel show ok";
+        title.textContent = `答對了！+${pts} 分（基礎 500 + 速度 ${speedBonus}${comboBonus ? ` + 連勝 ${comboBonus}` : ""}）`;
+      } else {
+        streak = 0;
+        playWrongSound();
+        wrongList.push({
+          q: q.question,
+          yours: selIdx === -1 ? "時間到（未作答）" : q.options[selIdx],
+          right: q.options[q.answer],
+          exp: q.explain || "暫無解析"
+        });
+        panel.className = "card feedback-panel show no";
+        title.textContent = selIdx === -1
+          ? `時間到！正確答案是「${q.options[q.answer]}」`
+          : `答錯了！正確答案是「${q.options[q.answer]}」`;
+      }
+
+      const me = activeRoom.players.find(p => p.isMe);
+      if (me) me.score = score;
+
+      document.getElementById("score-now").textContent = score;
+      exp.textContent = q.explain ? `解析：${q.explain}` : "繼續下一題挑戰！";
+      document.getElementById("next-btn").textContent =
+        curIdx === gameQuestions.length - 1 ? "查看結算排行榜 →" : "下一題 →";
+    }
+
+    function nextQuestion() {
+      if (curIdx < gameQuestions.length - 1) {
+        curIdx++;
+        renderQuestion();
+      } else {
+        showResults();
+      }
+    }
+
+    function showResults() {
+      switchScreen("result-screen");
+      const acc = Math.round((correctCount / gameQuestions.length) * 100);
+      const sorted = [...activeRoom.players].sort((a, b) => b.score - a.score);
+      const myRank = sorted.findIndex(p => p.isMe) + 1;
+
+      document.getElementById("res-score").textContent = score;
+      document.getElementById("res-acc").textContent = `${acc}%`;
+      document.getElementById("res-streak").textContent = maxStreak;
+      document.getElementById("res-rank").textContent = `#${myRank}`;
+      document.getElementById("res-comment").textContent =
+        acc >= 80 ? "太強了！你的知識量跟反應速度都在頂尖水準！" :
+        acc >= 50 ? "表現不錯！看看錯題解析再刷一輪就能奪冠！" : "熱身結束，熟悉題型後再挑戰一次！";
+
+      if (myRank === 1 || acc >= 80) fireConfetti();
+
+      document.getElementById("leaderboard").innerHTML = sorted
+        .map((p, i) => `
+          <div class="lb-row ${p.isMe ? "me" : ""}">
+            <div><span class="lb-rank">${i === 0 ? "冠軍" : i === 1 ? "亞軍" : i === 2 ? "季軍" : `#${i+1}`}</span> ${escapeHtml(p.name)}${p.isMe ? "（你）" : ""}</div>
+            <div>${p.score} 分</div>
+          </div>
+        `).join("");
+
+      const wl = document.getElementById("wrong-list");
+      if (wrongList.length === 0) {
+        wl.innerHTML = `<p style="color:var(--opt-green); font-weight:800;">完美全對！沒有任何錯題。</p>`;
+      } else {
+        wl.innerHTML = wrongList.map((item, i) => `
+          <div class="review-item">
+            <div style="font-weight:800; margin-bottom:4px;">${i + 1}. ${escapeHtml(item.q)}</div>
+            <div style="font-size:0.9rem; color:#475569; line-height:1.5;">
+              <div>你的答案：<strong style="color:#dc2626">${escapeHtml(item.yours)}</strong></div>
+              <div>正確答案：<strong style="color:#16a34a">${escapeHtml(item.right)}</strong></div>
+              <div>解析：${escapeHtml(item.exp)}</div>
+            </div>
+          </div>
+        `).join("");
+      }
+    }
+
+    // 題庫管理
+    function openManage() {
+      switchScreen("manage-screen");
+      renderManageList();
+    }
+
+    function renderManageList() {
+      const kw = (document.getElementById("mgr-search").value || "").trim().toLowerCase();
+      const filtered = allQuestions.filter(q =>
+        !kw ||
+        q.question.toLowerCase().includes(kw) ||
+        q.mainCat.toLowerCase().includes(kw) ||
+        q.subCat.toLowerCase().includes(kw)
+      );
+      document.getElementById("mgr-count").textContent = allQuestions.length;
+      document.getElementById("mgr-list").innerHTML = filtered.map((q, i) => `
+        <div class="q-item">
+          <div>
+            <strong>[${escapeHtml(q.mainCat)} / ${escapeHtml(q.subCat)}] ${i + 1}. ${escapeHtml(q.question)}</strong>
+            <small>答案：${escapeHtml(q.options[q.answer])}${q.explain ? ` ｜ 解析：${escapeHtml(q.explain)}` : ""}</small>
+          </div>
+          <div style="display:flex; gap:6px; flex-shrink:0; align-items:flex-start;">
+            <button class="btn btn-secondary btn-sm" onclick="editQ('${q.id}')">編輯</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteQ('${q.id}')">刪除</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function saveCustomQ(e) {
+      e.preventDefault();
+      const editId = document.getElementById("edit-id").value;
+      const obj = {
+        id: editId || `custom-${Date.now()}`,
+        mainCat: document.getElementById("f-main-cat").value,
+        subCat: document.getElementById("f-sub-cat").value.trim(),
+        question: document.getElementById("f-q").value.trim(),
+        options: [
+          document.getElementById("f-o0").value.trim(),
+          document.getElementById("f-o1").value.trim(),
+          document.getElementById("f-o2").value.trim(),
+          document.getElementById("f-o3").value.trim()
+        ],
+        answer: parseInt(document.getElementById("f-ans").value, 10),
+        explain: document.getElementById("f-exp").value.trim()
+      };
+      if (editId) {
+        const idx = allQuestions.findIndex(q => q.id === editId);
+        if (idx !== -1) allQuestions[idx] = obj;
+      } else {
+        allQuestions.unshift(obj);
+      }
+      selectedSubs.add(obj.subCat);
+      saveDB();
+      renderCatTree();
+      cancelEdit();
+      renderManageList();
+    }
+
+    function editQ(id) {
+      const q = allQuestions.find(x => x.id === id);
+      if (!q) return;
+      document.getElementById("edit-id").value = q.id;
+      document.getElementById("f-main-cat").value = q.mainCat;
+      document.getElementById("f-sub-cat").value = q.subCat;
+      document.getElementById("f-q").value = q.question;
+      document.getElementById("f-o0").value = q.options[0];
+      document.getElementById("f-o1").value = q.options[1];
+      document.getElementById("f-o2").value = q.options[2];
+      document.getElementById("f-o3").value = q.options[3];
+      document.getElementById("f-ans").value = String(q.answer);
+      document.getElementById("f-exp").value = q.explain || "";
+      document.getElementById("f-submit-btn").textContent = "更新題目";
+      document.getElementById("f-cancel-btn").style.display = "inline-flex";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function cancelEdit() {
+      document.getElementById("q-form").reset();
+      document.getElementById("edit-id").value = "";
+      document.getElementById("f-submit-btn").textContent = "新增題目";
+      document.getElementById("f-cancel-btn").style.display = "none";
+    }
+
+    function deleteQ(id) {
+      if (!confirm("確定刪除這題？")) return;
+      allQuestions = allQuestions.filter(q => q.id !== id);
+      saveDB();
+      renderCatTree();
+      renderManageList();
+    }
+
+    function resetDefaults() {
+      if (!confirm("確定重置為預設 210 題題庫？")) return;
+      allQuestions = buildDefaultQuestions();
+      selectedSubs = new Set(allQuestions.map(q => q.subCat));
+      saveDB();
+      renderCatTree();
+      cancelEdit();
+      renderManageList();
+    }
+
+    function exportQuestionsJSON() {
+      const blob = new Blob([JSON.stringify(allQuestions, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `kahoot_promax_${allQuestions.length}q.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // 音效（Web Audio API）
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    function toggleSound() {
+      soundOn = !soundOn;
+      document.getElementById("sound-toggle").textContent = `音效：${soundOn ? "開" : "關"}`;
+    }
+    function playBeep(freq, dur) {
+      if (!soundOn) return;
+      try {
+        ensureAudio();
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.frequency.value = freq;
+        g.gain.value = 0.08;
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + dur);
+      } catch {}
+    }
+    function playCorrectSound() {
+      playBeep(523.25, 0.09);
+      setTimeout(() => playBeep(659.25, 0.09), 90);
+      setTimeout(() => playBeep(783.99, 0.16), 180);
+    }
+    function playWrongSound() {
+      playBeep(220, 0.14);
+      setTimeout(() => playBeep(165, 0.22), 130);
+    }
+
+    // 紙花動畫
+    function fireConfetti() {
+      const canvas = document.getElementById("confetti-canvas");
+      const ctx = canvas.getContext("2d");
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colors = ["#e21b3c", "#1368ce", "#d89e00", "#26890c", "#6d28d9", "#00c49a"];
+      const parts = Array.from({ length: 65 }, () => ({
+        x: Math.random() * canvas.width,
+        y: -20,
+        r: 5 + Math.random() * 6,
+        vx: (Math.random() - 0.5) * 6,
+        vy: 3 + Math.random() * 5,
+        c: colors[Math.floor(Math.random() * colors.length)]
+      }));
+      let frames = 0;
+      const tick = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        parts.forEach(p => {
+          p.x += p.vx; p.y += p.vy; p.vy += 0.08;
+          ctx.fillStyle = p.c;
+          ctx.fillRect(p.x, p.y, p.r, p.r * 0.7);
+        });
+        if (++frames < 95) requestAnimationFrame(tick);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      };
+      tick();
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;");
+    }
+    function escapeAttr(s) {
+      return String(s).replace(/'/g, "\\'");
+    }
+
+    loadDB();
+  </script>
+</body>
+</html>
